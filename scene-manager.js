@@ -383,7 +383,7 @@ export class SceneManager {
         }
     }
 
-    createHeroModel(heroData, position, zone = 'arena') {
+    createHeroModel(heroData, position, zone = 'arena', playerName = null) {
         const heroGroup = new THREE.Group();
 
         const bodyGeometry = new THREE.CylinderGeometry(0.8, 1, 3, 8);
@@ -406,16 +406,20 @@ export class SceneManager {
         head.castShadow = true;
         heroGroup.add(head);
 
-        const weaponGeometry = this.getWeaponGeometry(heroData.role);
-        const weaponMaterial = new THREE.MeshStandardMaterial({ 
-            color: 0xC0C0C0,
-            roughness: 0.4,
-            metalness: 0.8
-        });
-        const weapon = new THREE.Mesh(weaponGeometry, weaponMaterial);
+        const weapon = this.getWeaponGeometry(heroData.role);
         weapon.position.set(1.2, 2, 0);
-        weapon.castShadow = true;
+        weapon.traverse(child => {
+            if (child.isMesh) {
+                child.castShadow = true;
+            }
+        });
         heroGroup.add(weapon);
+
+        if (playerName) {
+            const nameSprite = this.createTextSprite(playerName);
+            nameSprite.position.set(0, 5, 0);
+            heroGroup.add(nameSprite);
+        }
 
         const zonePos = this.battleZones[zone].position;
         heroGroup.position.set(
@@ -426,7 +430,8 @@ export class SceneManager {
 
         heroGroup.userData = {
             heroData: heroData,
-            zone: zone
+            zone: zone,
+            playerName: playerName
         };
 
         this.scene.add(heroGroup);
@@ -434,6 +439,33 @@ export class SceneManager {
         this.battleZones[zone].models.push(heroGroup);
 
         return heroGroup;
+    }
+
+    createTextSprite(text) {
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = 512;
+        canvas.height = 128;
+
+        context.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        context.font = 'Bold 48px Arial';
+        context.fillStyle = 'white';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        const spriteMaterial = new THREE.SpriteMaterial({ 
+            map: texture,
+            transparent: true,
+            depthTest: false
+        });
+        const sprite = new THREE.Sprite(spriteMaterial);
+        sprite.scale.set(4, 1, 1);
+
+        return sprite;
     }
 
     getHeroColor(role) {
@@ -448,20 +480,131 @@ export class SceneManager {
     }
 
     getWeaponGeometry(role) {
+        const group = new THREE.Group();
+        
         switch(role?.toLowerCase()) {
-            case 'warrior':
-                return new THREE.BoxGeometry(0.3, 2, 0.3); // Sword
-            case 'mage':
-                return new THREE.CylinderGeometry(0.2, 0.2, 2, 8); // Staff
-            case 'assassin':
-                return new THREE.ConeGeometry(0.2, 1.5, 4); // Dagger
-            case 'tank':
-                return new THREE.BoxGeometry(1.5, 2, 0.3); // Shield
-            case 'archer':
-                return new THREE.BoxGeometry(0.2, 2, 0.2); // Bow
-            default:
-                return new THREE.BoxGeometry(0.3, 2, 0.3);
+            case 'warrior': {
+                const blade = new THREE.BoxGeometry(0.4, 3, 0.1);
+                const bladeMesh = new THREE.Mesh(blade, new THREE.MeshStandardMaterial({ 
+                    color: 0xC0C0C0, 
+                    metalness: 0.9, 
+                    roughness: 0.2 
+                }));
+                bladeMesh.position.y = 1.5;
+                group.add(bladeMesh);
+                
+                const hilt = new THREE.CylinderGeometry(0.15, 0.15, 0.6, 8);
+                const hiltMesh = new THREE.Mesh(hilt, new THREE.MeshStandardMaterial({ 
+                    color: 0x8B4513, 
+                    roughness: 0.8 
+                }));
+                hiltMesh.position.y = -0.3;
+                group.add(hiltMesh);
+                
+                const guard = new THREE.BoxGeometry(0.8, 0.1, 0.2);
+                const guardMesh = new THREE.Mesh(guard, new THREE.MeshStandardMaterial({ 
+                    color: 0xFFD700, 
+                    metalness: 0.9 
+                }));
+                guardMesh.position.y = 0;
+                group.add(guardMesh);
+                break;
+            }
+            case 'mage': {
+                const staff = new THREE.CylinderGeometry(0.15, 0.15, 3, 8);
+                const staffMesh = new THREE.Mesh(staff, new THREE.MeshStandardMaterial({ 
+                    color: 0x8B4513, 
+                    roughness: 0.6 
+                }));
+                staffMesh.position.y = 1.5;
+                group.add(staffMesh);
+                
+                const orb = new THREE.SphereGeometry(0.4, 16, 16);
+                const orbMesh = new THREE.Mesh(orb, new THREE.MeshStandardMaterial({ 
+                    color: 0x4169E1, 
+                    emissive: 0x4169E1,
+                    emissiveIntensity: 0.5,
+                    metalness: 0.3,
+                    roughness: 0.2 
+                }));
+                orbMesh.position.y = 3.2;
+                group.add(orbMesh);
+                break;
+            }
+            case 'assassin': {
+                const dagger1 = new THREE.ConeGeometry(0.15, 2, 4);
+                const dagger1Mesh = new THREE.Mesh(dagger1, new THREE.MeshStandardMaterial({ 
+                    color: 0x2F4F4F, 
+                    metalness: 0.9, 
+                    roughness: 0.3 
+                }));
+                dagger1Mesh.position.set(-0.3, 1, 0);
+                dagger1Mesh.rotation.z = Math.PI;
+                group.add(dagger1Mesh);
+                
+                const dagger2 = new THREE.ConeGeometry(0.15, 2, 4);
+                const dagger2Mesh = new THREE.Mesh(dagger2, new THREE.MeshStandardMaterial({ 
+                    color: 0x2F4F4F, 
+                    metalness: 0.9, 
+                    roughness: 0.3 
+                }));
+                dagger2Mesh.position.set(0.3, 1, 0);
+                dagger2Mesh.rotation.z = Math.PI;
+                group.add(dagger2Mesh);
+                break;
+            }
+            case 'tank': {
+                const shield = new THREE.BoxGeometry(1.8, 2.5, 0.3);
+                const shieldMesh = new THREE.Mesh(shield, new THREE.MeshStandardMaterial({ 
+                    color: 0xB87333, 
+                    metalness: 0.7, 
+                    roughness: 0.4 
+                }));
+                shieldMesh.position.y = 1.25;
+                group.add(shieldMesh);
+                
+                const boss = new THREE.SphereGeometry(0.3, 16, 16);
+                const bossMesh = new THREE.Mesh(boss, new THREE.MeshStandardMaterial({ 
+                    color: 0xFFD700, 
+                    metalness: 0.9, 
+                    roughness: 0.2 
+                }));
+                bossMesh.position.set(0, 1.25, 0.2);
+                group.add(bossMesh);
+                break;
+            }
+            case 'archer': {
+                const bow = new THREE.TorusGeometry(0.8, 0.1, 8, 16, Math.PI);
+                const bowMesh = new THREE.Mesh(bow, new THREE.MeshStandardMaterial({ 
+                    color: 0x8B4513, 
+                    roughness: 0.7 
+                }));
+                bowMesh.rotation.x = Math.PI / 2;
+                bowMesh.position.y = 1.5;
+                group.add(bowMesh);
+                
+                const string = new THREE.BoxGeometry(0.05, 1.4, 0.05);
+                const stringMesh = new THREE.Mesh(string, new THREE.MeshStandardMaterial({ 
+                    color: 0xFFFFFF, 
+                    roughness: 0.9 
+                }));
+                stringMesh.position.set(0, 1.5, -0.8);
+                group.add(stringMesh);
+                break;
+            }
+            default: {
+                const blade = new THREE.BoxGeometry(0.4, 3, 0.1);
+                const bladeMesh = new THREE.Mesh(blade, new THREE.MeshStandardMaterial({ 
+                    color: 0xC0C0C0, 
+                    metalness: 0.9 
+                }));
+                bladeMesh.position.y = 1.5;
+                group.add(bladeMesh);
+                break;
+            }
         }
+        
+        return group;
     }
 
     moveCameraToZone(zone, smooth = true) {
@@ -552,6 +695,230 @@ export class SceneManager {
         requestAnimationFrame(() => this.animate());
         this.controls.update();
         this.renderer.render(this.scene, this.camera);
+    }
+
+    playAttackAnimation(attackerModel, defenderModel, isCrit = false) {
+        if (!attackerModel || !defenderModel) return;
+        
+        const originalPos = attackerModel.position.clone();
+        const targetPos = defenderModel.position.clone();
+        const direction = new THREE.Vector3().subVectors(targetPos, originalPos).normalize();
+        const attackDistance = 2;
+        
+        const attackPos = originalPos.clone().add(direction.multiplyScalar(attackDistance));
+        
+        const animationDuration = 300;
+        const startTime = Date.now();
+        
+        const animate = () => {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min(elapsed / animationDuration, 1);
+            
+            if (progress < 0.5) {
+                attackerModel.position.lerpVectors(originalPos, attackPos, progress * 2);
+            } else {
+                attackerModel.position.lerpVectors(attackPos, originalPos, (progress - 0.5) * 2);
+            }
+            
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                attackerModel.position.copy(originalPos);
+                
+                if (isCrit) {
+                    this.createCriticalHitEffect(defenderModel.position);
+                }
+            }
+        };
+        
+        animate();
+        
+        setTimeout(() => {
+            this.shakeModel(defenderModel, 150);
+        }, animationDuration / 2);
+    }
+
+    playAbilityAnimation(casterModel, targetModel, abilityType = 'magic') {
+        if (!casterModel || !targetModel) return;
+        
+        const casterPos = casterModel.position.clone();
+        casterPos.y += 3;
+        const targetPos = targetModel.position.clone();
+        targetPos.y += 2;
+        
+        const colors = {
+            'magic': 0x4169E1,
+            'fire': 0xFF4500,
+            'ice': 0x00FFFF,
+            'dark': 0x9400D3,
+            'heal': 0x00FF00
+        };
+        
+        const color = colors[abilityType] || colors['magic'];
+        
+        const particleGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+        const particleMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            emissive: color,
+            emissiveIntensity: 0.8
+        });
+        const particle = new THREE.Mesh(particleGeometry, particleMaterial);
+        particle.position.copy(casterPos);
+        this.scene.add(particle);
+        
+        const duration = 800;
+        const startTime = Date.now();
+        
+        const animate = () => {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            
+            particle.position.lerpVectors(casterPos, targetPos, progress);
+            particle.rotation.x += 0.1;
+            particle.rotation.y += 0.1;
+            
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                this.scene.remove(particle);
+                this.createAbilityImpactEffect(targetPos, color);
+                this.shakeModel(targetModel, 200);
+            }
+        };
+        
+        animate();
+    }
+
+    createCriticalHitEffect(position) {
+        const particleCount = 20;
+        const particles = [];
+        
+        for (let i = 0; i < particleCount; i++) {
+            const geometry = new THREE.SphereGeometry(0.2, 8, 8);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0xFF0000,
+                emissive: 0xFF0000,
+                emissiveIntensity: 1
+            });
+            const particle = new THREE.Mesh(geometry, material);
+            
+            const angle = (Math.PI * 2 * i) / particleCount;
+            const speed = 3;
+            const velocity = new THREE.Vector3(
+                Math.cos(angle) * speed,
+                Math.random() * 2 + 1,
+                Math.sin(angle) * speed
+            );
+            
+            particle.position.copy(position);
+            particle.userData.velocity = velocity;
+            particle.userData.life = 30;
+            
+            this.scene.add(particle);
+            particles.push(particle);
+        }
+        
+        const animateParticles = () => {
+            let allDead = true;
+            
+            particles.forEach(p => {
+                if (p.userData.life > 0) {
+                    allDead = false;
+                    p.position.add(p.userData.velocity.clone().multiplyScalar(0.1));
+                    p.userData.velocity.y -= 0.05;
+                    p.userData.life--;
+                    p.material.opacity = p.userData.life / 30;
+                    p.material.transparent = true;
+                }
+            });
+            
+            if (!allDead) {
+                requestAnimationFrame(animateParticles);
+            } else {
+                particles.forEach(p => this.scene.remove(p));
+            }
+        };
+        
+        animateParticles();
+    }
+
+    createAbilityImpactEffect(position, color) {
+        const particleCount = 30;
+        const particles = [];
+        
+        for (let i = 0; i < particleCount; i++) {
+            const geometry = new THREE.SphereGeometry(0.15, 8, 8);
+            const material = new THREE.MeshStandardMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.8
+            });
+            const particle = new THREE.Mesh(geometry, material);
+            
+            const angle = (Math.PI * 2 * i) / particleCount;
+            const elevation = (Math.random() - 0.5) * Math.PI;
+            const speed = 4;
+            const velocity = new THREE.Vector3(
+                Math.cos(angle) * Math.cos(elevation) * speed,
+                Math.sin(elevation) * speed,
+                Math.sin(angle) * Math.cos(elevation) * speed
+            );
+            
+            particle.position.copy(position);
+            particle.userData.velocity = velocity;
+            particle.userData.life = 25;
+            
+            this.scene.add(particle);
+            particles.push(particle);
+        }
+        
+        const animateParticles = () => {
+            let allDead = true;
+            
+            particles.forEach(p => {
+                if (p.userData.life > 0) {
+                    allDead = false;
+                    p.position.add(p.userData.velocity.clone().multiplyScalar(0.1));
+                    p.userData.life--;
+                    p.material.opacity = p.userData.life / 25;
+                    p.material.transparent = true;
+                }
+            });
+            
+            if (!allDead) {
+                requestAnimationFrame(animateParticles);
+            } else {
+                particles.forEach(p => this.scene.remove(p));
+            }
+        };
+        
+        animateParticles();
+    }
+
+    shakeModel(model, duration) {
+        const originalPos = model.position.clone();
+        const shakeIntensity = 0.2;
+        const startTime = Date.now();
+        
+        const shake = () => {
+            const elapsed = Date.now() - startTime;
+            
+            if (elapsed < duration) {
+                model.position.x = originalPos.x + (Math.random() - 0.5) * shakeIntensity;
+                model.position.z = originalPos.z + (Math.random() - 0.5) * shakeIntensity;
+                requestAnimationFrame(shake);
+            } else {
+                model.position.copy(originalPos);
+            }
+        };
+        
+        shake();
+    }
+
+    getHeroModelById(heroId) {
+        return this.heroModels.find(model => 
+            model.userData.heroData && model.userData.heroData.id === heroId
+        );
     }
 
     dispose() {

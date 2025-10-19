@@ -1,22 +1,29 @@
 export class CombatSystem {
-    constructor(hero1, hero2, onCombatLog, onCombatEnd, visualRenderer = null) {
+    constructor(hero1, hero2, onCombatLog, onCombatEnd, sceneManager = null) {
         this.hero1 = { ...hero1, stats: { ...hero1.stats }, mana: 0 };
         this.hero2 = { ...hero2, stats: { ...hero2.stats }, mana: 0 };
         this.onCombatLog = onCombatLog;
         this.onCombatEnd = onCombatEnd;
-        this.visualRenderer = visualRenderer;
+        this.sceneManager = sceneManager;
         this.isRunning = false;
         this.combatInterval = null;
         this.hero1AttackTimer = null;
         this.hero2AttackTimer = null;
         this.maxCombatTime = 60000; // 60秒最大戰鬥時間
         this.combatStartTime = null;
+        this.hero1Model = null;
+        this.hero2Model = null;
     }
 
     start() {
         this.isRunning = true;
         this.combatStartTime = Date.now();
         this.log(`戰鬥開始！${this.hero1.name} VS ${this.hero2.name}`);
+        
+        if (this.sceneManager) {
+            this.hero1Model = this.sceneManager.getHeroModelById(this.hero1.id);
+            this.hero2Model = this.sceneManager.getHeroModelById(this.hero2.id);
+        }
         
         this.startAttackCycle();
         
@@ -48,11 +55,6 @@ export class CombatSystem {
         if (!this.isRunning) return;
 
         attacker.mana = Math.min(100, attacker.mana + 15);
-        
-        if (this.visualRenderer) {
-            this.visualRenderer.updateHeroStats(this.hero1, true);
-            this.visualRenderer.updateHeroStats(this.hero2, false);
-        }
 
         if (attacker.mana >= 100) {
             this.performAbility(attacker, defender);
@@ -62,9 +64,6 @@ export class CombatSystem {
 
         if (Math.random() < defender.stats.evasion) {
             this.log(`${defender.name} 閃避了 ${attacker.name} 的攻擊！`, 'ability');
-            if (this.visualRenderer) {
-                this.visualRenderer.playEvasionAnimation(defender.id);
-            }
             return;
         }
 
@@ -83,11 +82,10 @@ export class CombatSystem {
 
         defender.stats.health = Math.max(0, defender.stats.health - damage);
 
-        if (this.visualRenderer) {
-            this.visualRenderer.playAttackAnimation(attacker.id, defender.id, isCrit);
-            this.visualRenderer.showDamageNumber(defender.id, damage, isCrit ? 'crit' : 'normal');
-            this.visualRenderer.updateHeroStats(this.hero1, true);
-            this.visualRenderer.updateHeroStats(this.hero2, false);
+        if (this.sceneManager && this.hero1Model && this.hero2Model) {
+            const attackerModel = attacker.id === this.hero1.id ? this.hero1Model : this.hero2Model;
+            const defenderModel = defender.id === this.hero1.id ? this.hero1Model : this.hero2Model;
+            this.sceneManager.playAttackAnimation(attackerModel, defenderModel, isCrit);
         }
 
         if (defender.stats.health <= 0) {
@@ -106,11 +104,10 @@ export class CombatSystem {
         
         defender.stats.health = Math.max(0, defender.stats.health - abilityDamage);
 
-        if (this.visualRenderer) {
-            this.visualRenderer.playAbilityAnimation(attacker.id, defender.id, 'magic');
-            this.visualRenderer.showDamageNumber(defender.id, abilityDamage, 'ability');
-            this.visualRenderer.updateHeroStats(this.hero1, true);
-            this.visualRenderer.updateHeroStats(this.hero2, false);
+        if (this.sceneManager && this.hero1Model && this.hero2Model) {
+            const attackerModel = attacker.id === this.hero1.id ? this.hero1Model : this.hero2Model;
+            const defenderModel = defender.id === this.hero1.id ? this.hero1Model : this.hero2Model;
+            this.sceneManager.playAbilityAnimation(attackerModel, defenderModel, 'magic');
         }
 
         if (defender.stats.health <= 0) {

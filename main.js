@@ -1,8 +1,8 @@
 import { HEROES, createHeroInstance, getRandomHero } from './heroes.js';
 import { ABILITY_SCHOOLS, ABILITIES, applyAbilityToHero, getRandomAbilities, recalculateHeroStats, calculateSchoolBonus } from './abilities.js';
 import { CombatSystem } from './combat.js';
-import { VisualCombatRenderer } from './visual-combat.js';
 import { SceneManager } from './scene-manager.js';
+import { getRandomGodName } from './greek-gods.js';
 
 class AutoGladiatorsGame {
     constructor() {
@@ -23,6 +23,9 @@ class AutoGladiatorsGame {
     }
 
     startGame() {
+        const nameInput = document.getElementById('playerNameInput');
+        this.playerName = nameInput.value.trim() || '遊客';
+        
         if (!this.sceneManager) {
             this.sceneManager = new SceneManager('threejsCanvas');
         }
@@ -71,7 +74,7 @@ class AutoGladiatorsGame {
     }
 
     selectHero(heroId) {
-        this.playerHero = createHeroInstance(heroId, '玩家');
+        this.playerHero = createHeroInstance(heroId, this.playerName);
         this.playerHero.baseStats = { ...this.playerHero.stats };
         
         this.sceneManager.clearHeroesInZone('arena');
@@ -82,10 +85,12 @@ class AutoGladiatorsGame {
     }
 
     initializeTournament() {
+        const getGodName = getRandomGodName();
+        
         this.players = [
             {
                 id: 1,
-                name: '玩家',
+                name: this.playerName,
                 hero: this.playerHero,
                 hp: 100,
                 isPlayer: true,
@@ -93,15 +98,15 @@ class AutoGladiatorsGame {
             }
         ];
 
-        const aiNames = ['AI戰士', 'AI法師', 'AI刺客'];
         for (let i = 0; i < 3; i++) {
+            const godName = getGodName();
             const aiHero = getRandomHero();
-            aiHero.name = aiNames[i];
+            aiHero.name = godName;
             aiHero.baseStats = { ...aiHero.stats };
             
             this.players.push({
                 id: i + 2,
-                name: aiNames[i],
+                name: godName,
                 hero: aiHero,
                 hp: 100,
                 isPlayer: false,
@@ -371,15 +376,12 @@ class AutoGladiatorsGame {
         document.getElementById('combatArea').style.display = 'block';
         document.getElementById('combatLog').innerHTML = '';
 
-        this.visualRenderer = new VisualCombatRenderer('visualCombatContainer');
-        this.visualRenderer.initializeCombat(this.playerHero, opponent.hero);
-
         this.currentCombat = new CombatSystem(
             this.playerHero,
             opponent.hero,
             (message, type) => this.addCombatLog(message, type),
             (winner) => this.onCombatEnd(winner, opponent),
-            this.visualRenderer
+            this.sceneManager
         );
 
         this.currentCombat.start();
@@ -410,13 +412,15 @@ class AutoGladiatorsGame {
             this.sceneManager.createHeroModel(
                 pairing.player1.hero,
                 { x: -4, y: 0, z: 0 },
-                pairing.zone
+                pairing.zone,
+                pairing.player1.name
             );
             
             this.sceneManager.createHeroModel(
                 pairing.player2.hero,
                 { x: 4, y: 0, z: 0 },
-                pairing.zone
+                pairing.zone,
+                pairing.player2.name
             );
         });
     }
