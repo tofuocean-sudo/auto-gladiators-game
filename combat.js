@@ -56,9 +56,18 @@ export class CombatSystem {
 
         attacker.mana = Math.min(100, attacker.mana + 15);
 
+        if (this.sceneManager && this.hero1Model && this.hero2Model) {
+            const attackerModel = attacker.id === this.hero1.id ? this.hero1Model : this.hero2Model;
+            this.sceneManager.updateHeroManaBar(attackerModel, attacker.mana / 100);
+        }
+
         if (attacker.mana >= 100) {
             this.performAbility(attacker, defender);
             attacker.mana = 0;
+            if (this.sceneManager && this.hero1Model && this.hero2Model) {
+                const attackerModel = attacker.id === this.hero1.id ? this.hero1Model : this.hero2Model;
+                this.sceneManager.updateHeroManaBar(attackerModel, 0);
+            }
             return;
         }
 
@@ -86,6 +95,9 @@ export class CombatSystem {
             const attackerModel = attacker.id === this.hero1.id ? this.hero1Model : this.hero2Model;
             const defenderModel = defender.id === this.hero1.id ? this.hero1Model : this.hero2Model;
             this.sceneManager.playAttackAnimation(attackerModel, defenderModel, isCrit);
+            
+            const healthPercent = defender.stats.health / defender.stats.maxHealth;
+            this.sceneManager.updateHeroHealthBar(defenderModel, healthPercent);
         }
 
         if (defender.stats.health <= 0) {
@@ -108,6 +120,9 @@ export class CombatSystem {
             const attackerModel = attacker.id === this.hero1.id ? this.hero1Model : this.hero2Model;
             const defenderModel = defender.id === this.hero1.id ? this.hero1Model : this.hero2Model;
             this.sceneManager.playAbilityAnimation(attackerModel, defenderModel, 'magic');
+            
+            const healthPercent = defender.stats.health / defender.stats.maxHealth;
+            this.sceneManager.updateHeroHealthBar(defenderModel, healthPercent);
         }
 
         if (defender.stats.health <= 0) {

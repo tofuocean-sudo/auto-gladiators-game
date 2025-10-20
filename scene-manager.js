@@ -32,7 +32,7 @@ export class SceneManager {
             0.1,
             1000
         );
-        this.camera.position.set(0, 60, 80);
+        this.camera.position.set(0, 30, 40);
         this.camera.lookAt(0, 0, 0);
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -421,6 +421,14 @@ export class SceneManager {
             heroGroup.add(nameSprite);
         }
 
+        const healthBarGroup = this.createHealthBar();
+        healthBarGroup.position.set(0, 4.2, 0);
+        heroGroup.add(healthBarGroup);
+
+        const manaBarGroup = this.createManaBar();
+        manaBarGroup.position.set(0, 3.8, 0);
+        heroGroup.add(manaBarGroup);
+
         const zonePos = this.battleZones[zone].position;
         heroGroup.position.set(
             zonePos.x + position.x,
@@ -450,7 +458,7 @@ export class SceneManager {
         context.fillStyle = 'rgba(0, 0, 0, 0.7)';
         context.fillRect(0, 0, canvas.width, canvas.height);
 
-        context.font = 'Bold 48px Arial';
+        context.font = 'Bold 64px Arial';
         context.fillStyle = 'white';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
@@ -466,6 +474,86 @@ export class SceneManager {
         sprite.scale.set(4, 1, 1);
 
         return sprite;
+    }
+
+    createHealthBar() {
+        const barGroup = new THREE.Group();
+        
+        const bgGeometry = new THREE.PlaneGeometry(3, 0.3);
+        const bgMaterial = new THREE.MeshBasicMaterial({ color: 0x333333 });
+        const bgBar = new THREE.Mesh(bgGeometry, bgMaterial);
+        barGroup.add(bgBar);
+        
+        const fillGeometry = new THREE.PlaneGeometry(3, 0.3);
+        const fillMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+        const fillBar = new THREE.Mesh(fillGeometry, fillMaterial);
+        fillBar.position.z = 0.01;
+        barGroup.add(fillBar);
+        
+        barGroup.userData.fillBar = fillBar;
+        barGroup.userData.maxWidth = 3;
+        barGroup.userData.isHealthBar = true;
+        
+        return barGroup;
+    }
+
+    createManaBar() {
+        const barGroup = new THREE.Group();
+        
+        const bgGeometry = new THREE.PlaneGeometry(3, 0.2);
+        const bgMaterial = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+        const bgBar = new THREE.Mesh(bgGeometry, bgMaterial);
+        barGroup.add(bgBar);
+        
+        const fillGeometry = new THREE.PlaneGeometry(3, 0.2);
+        const fillMaterial = new THREE.MeshBasicMaterial({ color: 0x0080ff });
+        const fillBar = new THREE.Mesh(fillGeometry, fillMaterial);
+        fillBar.position.z = 0.01;
+        fillBar.scale.x = 0;
+        barGroup.add(fillBar);
+        
+        barGroup.userData.fillBar = fillBar;
+        barGroup.userData.maxWidth = 3;
+        barGroup.userData.isManaBar = true;
+        
+        return barGroup;
+    }
+
+    updateHeroHealthBar(heroModel, healthPercent) {
+        if (!heroModel) return;
+        
+        const healthBarGroup = heroModel.children.find(child => 
+            child.userData.isHealthBar
+        );
+        
+        if (healthBarGroup) {
+            const fillBar = healthBarGroup.userData.fillBar;
+            const newWidth = healthBarGroup.userData.maxWidth * Math.max(0, Math.min(1, healthPercent));
+            fillBar.scale.x = newWidth / healthBarGroup.userData.maxWidth;
+            fillBar.position.x = -(healthBarGroup.userData.maxWidth - newWidth) / 2;
+            
+            if (healthPercent > 0.5) {
+                fillBar.material.color.setHex(0x00ff00);
+            } else if (healthPercent > 0.25) {
+                fillBar.material.color.setHex(0xffff00);
+            } else {
+                fillBar.material.color.setHex(0xff0000);
+            }
+        }
+    }
+
+    updateHeroManaBar(heroModel, manaPercent) {
+        if (!heroModel) return;
+        
+        const manaBarGroup = heroModel.children.find(child => 
+            child.userData.isManaBar
+        );
+        
+        if (manaBarGroup) {
+            const fillBar = manaBarGroup.userData.fillBar;
+            fillBar.scale.x = Math.max(0, Math.min(1, manaPercent));
+            fillBar.position.x = -(manaBarGroup.userData.maxWidth * (1 - fillBar.scale.x)) / 2;
+        }
     }
 
     getHeroColor(role) {
@@ -616,14 +704,14 @@ export class SceneManager {
         if (smooth) {
             this.animateCameraTo(
                 targetPosition.x,
-                60,
-                targetPosition.z + 40
+                30,
+                targetPosition.z + 25
             );
         } else {
             this.camera.position.set(
                 targetPosition.x,
-                60,
-                targetPosition.z + 40
+                30,
+                targetPosition.z + 25
             );
             this.controls.target.set(targetPosition.x, 0, targetPosition.z);
         }
@@ -635,7 +723,7 @@ export class SceneManager {
         const startPos = this.camera.position.clone();
         const startTarget = this.controls.target.clone();
         const endPos = new THREE.Vector3(x, y, z);
-        const endTarget = new THREE.Vector3(x, 0, z - 40);
+        const endTarget = new THREE.Vector3(x, 0, z - 25);
         
         const startTime = Date.now();
 

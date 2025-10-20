@@ -374,7 +374,8 @@ class AutoGladiatorsGame {
         this.sceneManager.moveCameraToZone(this.playerBattleZone, true);
 
         document.getElementById('combatArea').style.display = 'block';
-        document.getElementById('combatLog').innerHTML = '';
+        const battleMessageBox = document.getElementById('battleMessageBox');
+        battleMessageBox.innerHTML = '<h4>⚔️ 戰鬥訊息</h4>';
 
         this.currentCombat = new CombatSystem(
             this.playerHero,
@@ -392,15 +393,23 @@ class AutoGladiatorsGame {
         this.battlePairings = [];
         
         const zones = ['wasteland', 'grassland', 'forest', 'lake'];
+        const availableZones = [...zones];
         
         for (let i = 0; i < shuffled.length; i += 2) {
             if (i + 1 < shuffled.length) {
-                const zoneIndex = Math.floor(i / 2) % zones.length;
+                const randomIndex = Math.floor(Math.random() * availableZones.length);
+                const selectedZone = availableZones[randomIndex];
+                availableZones.splice(randomIndex, 1); // 移除已使用的區域
+                
                 this.battlePairings.push({
                     player1: shuffled[i],
                     player2: shuffled[i + 1],
-                    zone: zones[zoneIndex]
+                    zone: selectedZone
                 });
+                
+                if (availableZones.length === 0) {
+                    availableZones.push(...zones);
+                }
             }
         }
     }
@@ -467,12 +476,12 @@ class AutoGladiatorsGame {
     }
 
     addCombatLog(message, type = 'normal') {
-        const log = document.getElementById('combatLog');
+        const battleMessageBox = document.getElementById('battleMessageBox');
         const entry = document.createElement('div');
-        entry.className = `combat-log-entry ${type}`;
+        entry.className = `battle-message-entry ${type}`;
         entry.textContent = message;
-        log.appendChild(entry);
-        log.scrollTop = log.scrollHeight;
+        battleMessageBox.appendChild(entry);
+        battleMessageBox.scrollTop = battleMessageBox.scrollHeight;
     }
 
     onCombatEnd(winner, opponent) {
